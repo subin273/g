@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>장단 모험 게임</title>
+<style>
+body{margin:0;font-family:sans-serif;background:#f4efe2}
+#top{height:220px;background:linear-gradient(#9fd3ff,#dff2ff);position:relative;overflow:hidden}
+#ground{position:absolute;bottom:0;width:100%;height:60px;background:#7a5c3a}
+#tiger{position:absolute;left:120px;bottom:60px;font-size:72px;transition:transform .4s}
+.jump{animation:jump .5s}
+@keyframes jump{0%{transform:translateY(0)}50%{transform:translateY(-90px)}100%{transform:translateY(0)}}
+.obstacle{position:absolute;bottom:60px;font-size:40px}
+#notes{height:220px;background:#efe3c7;border-top:3px solid #555;border-bottom:3px solid #555;position:relative;overflow:hidden}
+.jnote{position:absolute;width:80px;height:40px}
+.drum{
+background:#d7ab6b;border:2px solid #5b3a1d;border-radius:18px;
+width:60px;height:24px;margin:auto;position:relative;top:8px}
+.leftHit::before{content:"";position:absolute;width:12px;height:12px;background:#222;border-radius:50%;left:-8px;top:6px}
+.rightHit::after{content:"";position:absolute;width:12px;height:12px;background:#222;border-radius:50%;right:-8px;top:6px}
+#jangguWrap{text-align:center;padding:20px}
+#janggu{display:inline-flex;align-items:center;gap:20px}
+.pad{width:140px;height:140px;border-radius:50%;background:#f0d8a8;border:5px solid #7b4f24;
+display:flex;align-items:center;justify-content:center;font-size:32px}
+.flash{box-shadow:0 0 30px gold}
+#score{text-align:center;font-size:24px;padding:10px}
+</style>
+</head>
+<body>
+
+<div id="jangdanTitle" style="text-align:center;font-size:32px;font-weight:bold;padding:12px;background:#fff3d6;border-bottom:2px solid #8b6b3f;">
+현재 장단 : 세마치장단
+</div>
+
+<div id="score">점수: 0</div>
+
+<div id="top">
+<div id="tiger">🐯🥋</div>
+<div class="obstacle" style="left:500px">🪵</div>
+<div class="obstacle" style="left:900px">🪨</div>
+<div id="ground"></div>
+</div>
+
+<div id="notes"></div>
+
+<div id="jangguWrap">
+<div id="janggu">
+<div id="gung" class="pad">궁편<br>←</div>
+<div style="font-size:80px">🥁</div>
+<div id="chae" class="pad">채편<br>→</div>
+</div>
+<div style="margin-top:10px">동시타(덩): Space</div>
+</div>
+
+<script>
+let score=0;
+const notes=document.getElementById("notes");
+const tiger=document.getElementById("tiger");
+
+function sound(freq){
+ const ctx=new(window.AudioContext||window.webkitAudioContext)();
+ const o=ctx.createOscillator();
+ const g=ctx.createGain();
+ o.connect(g);g.connect(ctx.destination);
+ o.frequency.value=freq; g.gain.value=.15;
+ o.start(); o.stop(ctx.currentTime+.12);
+}
+
+function flash(id){
+ const e=document.getElementById(id);
+ e.classList.add("flash");
+ setTimeout(()=>e.classList.remove("flash"),150);
+}
+
+
+const stages = [
+ {name:"세마치장단", pattern:["deong","gung","chae","deong","gung","chae"]},
+ {name:"굿거리장단", pattern:["deong","gung","chae","gung","chae","deong"]},
+ {name:"자진모리장단", pattern:["deong","gung","chae","deong","gung","chae","gung","chae"]}
+];
+
+let stageIndex = 0;
+let pattern = stages[stageIndex].pattern;
+
+setInterval(()=>{
+ stageIndex = (stageIndex + 1) % stages.length;
+ pattern = stages[stageIndex].pattern;
+ document.getElementById("jangdanTitle").innerText =
+   "현재 장단 : " + stages[stageIndex].name;
+
+ const phrases = [
+   "덩 덩 덕쿵덕",
+   "덩 기덕 쿵덕 쿵덕",
+   "덩기덕 쿵더러러러"
+ ];
+
+ document.getElementById("jangdanPhrase").innerText =
+   phrases[stageIndex];
+},15000);
+
+
+function makeNote(type){
+ const n=document.createElement("div");
+ n.className="jnote";
+ n.dataset.type=type;
+ const d=document.createElement("div");
+ d.className="drum";
+ if(type==="gung") d.classList.add("leftHit");
+ if(type==="chae") d.classList.add("rightHit");
+ if(type==="deong"){d.classList.add("leftHit");d.classList.add("rightHit");}
+ n.appendChild(d);
+ n.style.left="1000px";
+ n.style.top="80px";
+ notes.appendChild(n);
+
+ let x=1000;
+ const mv=setInterval(()=>{
+   x-=4;
+   n.style.left=x+"px";
+   if(x<-100){clearInterval(mv);n.remove();}
+ },16);
+ n.mv=mv;
+}
+
+let idx=0;
+setInterval(()=>{
+ makeNote(pattern[idx]);
+ idx=(idx+1)%pattern.length;
+},1000);
+
+function jump(){
+ tiger.classList.remove("jump");
+ void tiger.offsetWidth;
+ tiger.classList.add("jump");
+}
+
+function hit(type){
+ document.querySelectorAll(".jnote").forEach(n=>{
+   const x=parseInt(n.style.left);
+   if(x>170 && x<260 && n.dataset.type===type){
+      clearInterval(n.mv);
+      n.remove();
+      score+=10;
+      document.getElementById("score").innerText="점수: "+score;
+      jump();
+   }
+ });
+}
+
+document.addEventListener("keydown",e=>{
+ if(e.key==="ArrowLeft"){
+   flash("gung"); sound(180); hit("gung");
+ }
+ if(e.key==="ArrowRight"){
+   flash("chae"); sound(350); hit("chae");
+ }
+ if(e.code==="Space"){
+   e.preventDefault();
+   flash("gung"); flash("chae"); sound(120); hit("deong");
+ }
+});
+</script>
+</body>
+</html>
